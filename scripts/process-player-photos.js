@@ -29,6 +29,7 @@ const PAIRS = {
     'Mattéo.A':  { portrait: 'Mattéo.A.png',  corps: 'Mattéo.A.png' },
     'Noah.O':    { portrait: 'Noah.O.png',    corps: 'Noah.O.png' },
     'Siméo.R':   { portrait: 'Siméo.R.png',   corps: 'Siméo.R.png' },
+    'Zacharie.D': { portrait: 'Zach.D.png',   corps: 'Zach.D.png' },
 };
 
 function slugify(key) {

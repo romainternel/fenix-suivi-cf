@@ -20,6 +20,7 @@
             'Mattéo.A':  { portrait: 'assets/photos/matteo-a-portrait.webp',  corps: 'assets/photos/matteo-a-corps.webp' },
             'Noah.O':    { portrait: 'assets/photos/noah-o-portrait.webp',    corps: 'assets/photos/noah-o-corps.webp' },
             'Siméo.R':   { portrait: 'assets/photos/simeo-r-portrait.webp',   corps: 'assets/photos/simeo-r-corps.webp' },
+            'Zacharie.D': { portrait: 'assets/photos/zacharie-d-portrait.webp', corps: 'assets/photos/zacharie-d-corps.webp' },
         };
 
         const _playerPhotoKeys = Object.keys(PLAYER_PHOTOS);
