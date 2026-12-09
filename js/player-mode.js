@@ -1657,6 +1657,7 @@
                 else if (openPanel.id === 'preview-modal') closePreviewModal(true);
                 else if (openPanel.id === 'fam-modal') closeFamillesModal(true);
                 else if (openPanel.id === 'bilan-modal') closeBilansModal(true);
+                else if (openPanel.id === 'an-detail-modal') closeAnDetailPanel(true);
                 return;
             }
             if (e.key === 'Tab') {

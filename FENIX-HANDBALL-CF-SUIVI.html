@@ -16,16 +16,16 @@
     <script src="https://cdn.jsdelivr.net/npm/pptxgenjs@3.12.0/dist/pptxgen.bundle.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.112.4/dist/umd/supabase.min.js"></script>
-    <link rel="stylesheet" href="css/style.css?v=349">
-    <script src="js/supabase-client.js?v=349"></script>
-    <script src="js/utils.js?v=349"></script>
-    <script src="js/player-photos.js?v=349"></script>
-    <script src="js/impact-images.js?v=349"></script>
-    <script src="js/player-mode.js?v=349"></script>
-    <script src="js/page-joueurs.js?v=349"></script>
-    <script src="js/page-notes-graph.js?v=349"></script>
-    <script src="js/page-analyse.js?v=349"></script>
-    <script src="js/page-faceaface.js?v=349"></script>
+    <link rel="stylesheet" href="css/style.css?v=350">
+    <script src="js/supabase-client.js?v=350"></script>
+    <script src="js/utils.js?v=350"></script>
+    <script src="js/player-photos.js?v=350"></script>
+    <script src="js/impact-images.js?v=350"></script>
+    <script src="js/player-mode.js?v=350"></script>
+    <script src="js/page-joueurs.js?v=350"></script>
+    <script src="js/page-notes-graph.js?v=350"></script>
+    <script src="js/page-analyse.js?v=350"></script>
+    <script src="js/page-faceaface.js?v=350"></script>
 </head>
 <body>
 
@@ -2501,40 +2501,71 @@ let _effInfoPoste = null;
             }
 
             function computeStats(rows) {
-                const buts = rows.filter(r => r[COLS.resultat] === 'But').length;
-                const tirs = rows.filter(r => r[COLS.resultat] === 'Tir raté').length;
-                const total = buts + tirs;
+                const butsRows = rows.filter(r => r[COLS.resultat] === 'But');
+                const tirRows = butsRows.concat(rows.filter(r => r[COLS.resultat] === 'Tir raté'));
+                const pbRows = rows.filter(r => r[COLS.resultat] === 'PB');
+                const poRows = rows.filter(r => r[COLS.resultat] === 'PO');
+                const neutRows = rows.filter(r => r[COLS.resultat] === 'Jet franc');
+                const possRows = rows.filter(r => r[COLS.possession]?.toString().toLowerCase().trim() === 'possession');
+                const total = tirRows.length;
                 return {
-                    buts: fmt(buts), total: fmt(total),
-                    pb:   fmt(rows.filter(r => r[COLS.resultat] === 'PB').length),
-                    po:   fmt(rows.filter(r => r[COLS.resultat] === 'PO').length),
-                    neut: fmt(rows.filter(r => r[COLS.resultat] === 'Jet franc').length),
-                    poss: fmt(rows.filter(r => r[COLS.possession]?.toString().toLowerCase().trim() === 'possession').length),
-                    eff: total > 0 ? Math.round(buts / total * 100) + '%' : '0%'
+                    buts: fmt(butsRows.length), total: fmt(total),
+                    pb:   fmt(pbRows.length),
+                    po:   fmt(poRows.length),
+                    neut: fmt(neutRows.length),
+                    poss: fmt(possRows.length),
+                    eff: total > 0 ? Math.round(butsRows.length / total * 100) + '%' : '0%',
+                    // v350 — lignes brutes (non affectées par fmt/MOYENNE) exposées pour le drill-down
+                    // cliquable des cartes stats (cf. openAnDetailPanel, js/page-analyse.js)
+                    rows: { poss: possRows, tir: tirRows, pb: pbRows, po: poRows, neut: neutRows },
                 };
             }
 
-            function fillCard(prefix, rows) {
+            // v350 — cartes stats terrain cliquables : ouvre le détail des lignes concernées dans
+            // #an-detail-modal (panneau glissant, ne pousse jamais la page).
+            const MTC_SECTION_LABELS = { gen: 'Général', ap: 'Att. placée', ge: 'Grand espace' };
+            const MTC_STAT_LABELS = { poss: 'Possessions', tir: 'Tirs (buts + ratés)', pb: 'Pertes de balle', po: 'Provoqué (PO)', neut: 'Jet franc' };
+
+            function fillCard(prefix, rows, clubLabel) {
                 const s = computeStats(rows);
+                const sectionLabel = MTC_SECTION_LABELS[prefix.split('-')[1]] || '';
+                function wire(id, statKey) {
+                    const el = document.getElementById(id);
+                    if (!el) return;
+                    const detailRows = s.rows[statKey];
+                    const hasRows = detailRows && detailRows.length > 0;
+                    el.classList.toggle('mtc-clickable', hasRows);
+                    el.onclick = hasRows
+                        ? () => openAnDetailPanel(`${clubLabel} · ${sectionLabel} · ${MTC_STAT_LABELS[statKey]}`, detailRows)
+                        : null;
+                }
                 document.getElementById(prefix + '-poss').textContent = s.poss;
                 document.getElementById(prefix + '-sub').textContent = s.buts + '/' + s.total;
                 document.getElementById(prefix + '-eff').textContent = s.eff;
                 document.getElementById(prefix + '-pb').textContent = s.pb;
                 document.getElementById(prefix + '-po').textContent = s.po;
                 document.getElementById(prefix + '-neut').textContent = s.neut;
+                wire(prefix + '-poss', 'poss');
+                wire(prefix + '-sub', 'tir');
+                wire(prefix + '-eff', 'tir');
+                wire(prefix + '-pb', 'pb');
+                wire(prefix + '-po', 'po');
+                wire(prefix + '-neut', 'neut');
             }
 
             const fenixAP = fenixAll.filter(isAttPlac);
             const fenixGE = fenixAll.filter(isGE);
             const advAP = advAll.filter(isAttPlac);
             const advGE = advAll.filter(isGE);
+            const advClubsForLabel = [...new Set(advAll.map(r => r[COLS.club]).filter(Boolean))];
+            const advLabel = advClubsForLabel.length === 1 ? advClubsForLabel[0] : 'ADVERSAIRE';
 
-            fillCard('mf-gen', fenixAll.filter(r => isAttPlac(r) || isGE(r)));
-            fillCard('mf-ap', fenixAP);
-            fillCard('mf-ge', fenixGE);
-            fillCard('ma-gen', advAll.filter(r => isAttPlac(r) || isGE(r)));
-            fillCard('ma-ap', advAP);
-            fillCard('ma-ge', advGE);
+            fillCard('mf-gen', fenixAll.filter(r => isAttPlac(r) || isGE(r)), 'FENIX');
+            fillCard('mf-ap', fenixAP, 'FENIX');
+            fillCard('mf-ge', fenixGE, 'FENIX');
+            fillCard('ma-gen', advAll.filter(r => isAttPlac(r) || isGE(r)), advLabel);
+            fillCard('ma-ap', advAP, advLabel);
+            fillCard('ma-ge', advGE, advLabel);
 
             // Titre adversaire
             const advClubs = [...new Set(advAll.map(r => r[COLS.club]).filter(Boolean))];
@@ -2587,6 +2618,37 @@ let _effInfoPoste = null;
             if (opening) drawTerrain(_lastTerrainData);
         }
 
+        // v350 — nuage de tirs cliquable : un clic sur un point ouvre le détail de cette action
+        // précise (#an-detail-modal). _terrainDotHitAreas reconstruit à chaque dessin (même principe
+        // que window._timelineHitAreas/_faTlHitAreas pour les canvas déjà interactifs de l'appli).
+        let _terrainDotHitAreas = [];
+
+        function _nearestTerrainDot(evt) {
+            const canvas = document.getElementById('terrain-canvas');
+            const rect = canvas.getBoundingClientRect();
+            const mx = evt.clientX - rect.left, my = evt.clientY - rect.top;
+            let best = null, bestDist = 12; // rayon de capture en px
+            _terrainDotHitAreas.forEach(a => {
+                const d = Math.hypot(a.x - mx, a.y - my);
+                if (d < bestDist) { bestDist = d; best = a; }
+            });
+            return best;
+        }
+
+        function _onTerrainCanvasClick(evt) {
+            const hit = _nearestTerrainDot(evt);
+            if (!hit) return;
+            const r = hit.row;
+            const club = (r[COLS.club] || '—').toString().trim();
+            const resultat = (r[COLS.resultat] || '—').toString().trim();
+            const joueur = (r[COLS.joueur] || '').toString().trim();
+            openAnDetailPanel(`${club} · ${resultat}${joueur ? ' · ' + joueur : ''}`, [r]);
+        }
+
+        function _onTerrainCanvasMove(evt) {
+            evt.target.style.cursor = _nearestTerrainDot(evt) ? 'pointer' : 'default';
+        }
+
         function drawTerrainDots(data) {
             const canvas = document.getElementById('terrain-canvas');
             const container = document.getElementById('terrain-wrapper');
@@ -2595,6 +2657,12 @@ let _effInfoPoste = null;
 
             const ctx = canvas.getContext('2d');
             ctx.clearRect(0, 0, canvas.width, canvas.height);
+            _terrainDotHitAreas = [];
+            if (!canvas._dotsClickInit) {
+                canvas.addEventListener('click', _onTerrainCanvasClick);
+                canvas.addEventListener('mousemove', _onTerrainCanvasMove);
+                canvas._dotsClickInit = true;
+            }
 
             data.forEach(row => {
                 const posStr = row[COLS.position_terrain];
@@ -2606,6 +2674,7 @@ let _effInfoPoste = null;
 
                 const canvasX = (x / 100) * canvas.width;
                 const canvasY = (y / 100) * canvas.height;
+                _terrainDotHitAreas.push({ x: canvasX, y: canvasY, row });
 
                 const resultat = row[COLS.resultat];
                 const s = 7;
@@ -2669,6 +2738,9 @@ let _effInfoPoste = null;
         // réussite, cf. story). Peint sur un canvas hors-écran puis composé avec un flou sur le
         // canvas visible, pour un rendu dégradé continu plutôt qu'une grille de blocs nets.
         function drawTerrainMeteo(data) {
+            // v350 — mode Météo (heatmap zones) n'a pas de points individuels cliquables : vider les
+            // zones de clic du mode Nuage de tirs pour ne pas réagir sur des coordonnées obsolètes.
+            _terrainDotHitAreas = [];
             const canvas = document.getElementById('terrain-canvas');
             const container = document.getElementById('terrain-wrapper');
             canvas.width = container.clientWidth;
@@ -3882,6 +3954,21 @@ let _effInfoPoste = null;
             </thead>
             <tbody id="bilan-list"></tbody>
         </table>
+    </div>
+
+    <!-- ── v350 — panneau de détail cliquable, page Analyse (Résumé 3 points, cartes stats
+         terrain, points du nuage de tirs) : liste des lignes match_data concernées, en panneau
+         glissant (n'allonge jamais la page, contrairement à #mc-sequences-panel inline) ─────── -->
+    <div id="an-detail-overlay" class="slide-panel-overlay" onclick="closeAnDetailPanel()"></div>
+    <div id="an-detail-modal" class="slide-panel" role="dialog" aria-modal="true" aria-labelledby="an-detail-title">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;gap:12px">
+            <h2 id="an-detail-title" style="margin:0;font-family:'Bebas Neue',sans-serif;font-size:1.15rem;
+                       color:#0A2463;letter-spacing:0.5px;line-height:1.3">Détail</h2>
+            <button onclick="closeAnDetailPanel()"
+                    style="background:none;border:none;font-size:1.4rem;cursor:pointer;color:#64748B;flex-shrink:0">✕</button>
+        </div>
+        <div id="an-detail-count" style="font-size:0.78rem;color:#64748B;margin-bottom:14px"></div>
+        <div id="an-detail-body"></div>
     </div>
 <div id="timeline-tooltip" style="
     position: fixed;

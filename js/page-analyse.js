@@ -46,6 +46,79 @@
         let _ENC_FAMILLE_CUSTOM = {};
         try { _ENC_FAMILLE_CUSTOM = JSON.parse(localStorage.getItem('enc_famille_custom') || '{}'); } catch(e) {}
 
+        // ===== v350 — drill-down générique page Analyse =====
+        // Panneau glissant partagé (.slide-panel, réutilise _openSlidePanel/_closeSlidePanel de
+        // js/player-mode.js) pour les 3 nouveaux points d'entrée cliquables : les 3 points du
+        // Résumé, les stats de la carte terrain FENIX/Adversaire, les points du nuage de tirs.
+        // Volontairement distinct de #mc-sequences-panel (Moments clés/Bascules) qui est un bloc
+        // inline poussant la page — ici le panneau est en overlay, la page ne bouge jamais.
+        function _anDetailRowsTableHTML(rows) {
+            if (!rows || !rows.length) return '<p style="color:#6B7280;font-size:0.85rem;">Aucune action trouvée.</p>';
+            const showMatch = new Set(rows.map(r => r[COLS.rencontre])).size > 1;
+            const sorted = rows.slice().sort((a, b) => parseTimecode(a[COLS.position]) - parseTimecode(b[COLS.position]));
+            const cols = [
+                ...(showMatch ? [{ label: 'Match', idx: COLS.rencontre }] : []),
+                { label: 'Période', idx: COLS.periode },
+                { label: 'Temps (vidéo)', idx: COLS.position },
+                { label: 'Joueur', idx: COLS.joueur },
+                { label: 'Résultat', idx: COLS.resultat, special: 'resultat' },
+                { label: 'Club', idx: COLS.club, special: 'club' },
+                { label: 'Phase', idx: COLS.phase_att },
+                { label: 'GE', idx: COLS.ge },
+                { label: 'Défense', idx: COLS.defense_attaquee },
+            ];
+            const thead = cols.map(c => `<th>${_escapeHtml(c.label)}</th>`).join('');
+            const tbody = sorted.map(r => {
+                const tds = cols.map(c => {
+                    let val = (r[c.idx] || '').toString().trim();
+                    if (c.special === 'resultat') {
+                        const color = val === 'But' ? '#16a34a' : val === 'PB' ? '#f59e0b' : val === 'Tir raté' ? '#dc2626' : '#334155';
+                        return `<td style="color:${color};font-weight:600">${_escapeHtml(val) || '—'}</td>`;
+                    }
+                    if (c.special === 'club') {
+                        const isFenix = val === 'FENIX';
+                        const bg = isFenix ? '#0A2463' : '#dc2626';
+                        const abbr = isFenix ? 'FNX' : (val.slice(0, 3).toUpperCase() || '?');
+                        return `<td><span style="background:${bg};color:white;padding:1px 5px;border-radius:3px;font-size:0.62rem;font-weight:700;letter-spacing:0.03em">${_escapeHtml(abbr)}</span></td>`;
+                    }
+                    return `<td>${_escapeHtml(val) || '—'}</td>`;
+                }).join('');
+                return `<tr>${tds}</tr>`;
+            }).join('');
+            return `<div style="overflow-x:auto;max-height:65vh;overflow-y:auto;border:1px solid #e2e8f0;border-radius:8px;">
+                <table style="width:100%;border-collapse:collapse;font-size:0.78rem;white-space:nowrap;">
+                    <thead><tr style="background:#F1F5F9;position:sticky;top:0;">${thead}</tr></thead>
+                    <tbody>${tbody}</tbody>
+                </table>
+            </div>`;
+        }
+
+        function openAnDetailPanel(title, rows) {
+            const titleEl = document.getElementById('an-detail-title');
+            const countEl = document.getElementById('an-detail-count');
+            const bodyEl = document.getElementById('an-detail-body');
+            if (!titleEl || !bodyEl) return;
+            titleEl.textContent = title || 'Détail';
+            const n = (rows || []).length;
+            countEl.textContent = n + (n > 1 ? ' actions' : ' action');
+            bodyEl.innerHTML = _anDetailRowsTableHTML(rows);
+            _openSlidePanel('an-detail-modal', 'an-detail-overlay');
+        }
+
+        function closeAnDetailPanel(returnFocus) {
+            _closeSlidePanel('an-detail-modal', 'an-detail-overlay', returnFocus);
+        }
+
+        // Clic sur un des 3 points du Résumé (generateResume3Points) — window._anResumeRows posé
+        // au même moment que le rendu HTML, même index que les .ia-point affichés.
+        function _openResumePoint(i) {
+            const rows = (window._anResumeRows || [])[i];
+            if (!rows) return;
+            const el = document.querySelectorAll('#essentiel-match .ia-point-clickable')[i];
+            const title = el ? el.querySelector('span:last-child').textContent : 'Détail';
+            openAnDetailPanel(title, rows);
+        }
+
         function checkPeriodeData(matchData) {
             const total = matchData.length;
             if (total === 0) return { ok: false, partial: false, withPeriode: 0, total: 0 };
@@ -219,6 +292,11 @@
 
             const candidates = [];
 
+            // v350 — chaque point du résumé devient cliquable (Vue d'ensemble) : expose les lignes
+            // match_data concernées pour ouvrir le détail dans #an-detail-modal sans recalcul côté
+            // clic. Approximation volontaire pour le point Supériorités (pas d'héritage de signe
+            // sur un Pen, cf. computeSuperiorites) — acceptable pour une liste de consultation.
+
             // Efficacité
             const effDiff = fenixEff - advEff;
             if (Math.abs(effDiff) >= 5) candidates.push({
@@ -226,7 +304,8 @@
                 icon: '🎯',
                 text: effDiff > 0
                     ? `Bonne efficacité FENIX : ${fenixEff}% vs ${advEff}%`
-                    : `Efficacité insuffisante : ${fenixEff}% vs ${advEff}% adversaire`
+                    : `Efficacité insuffisante : ${fenixEff}% vs ${advEff}% adversaire`,
+                rows: matchData.filter(r => r[COLS.resultat] === 'But' || r[COLS.resultat] === 'Tir raté'),
             });
 
             // Pertes de balle
@@ -236,7 +315,8 @@
                 icon: pbDiff < 0 ? '✅' : '🔴',
                 text: pbDiff < 0
                     ? `Maîtrise du ballon : seulement ${fenixPB} PB (vs ${advPB})`
-                    : `${fenixPB} pertes de balle (vs ${advPB} adversaire)`
+                    : `${fenixPB} pertes de balle (vs ${advPB} adversaire)`,
+                rows: matchData.filter(r => r[COLS.resultat] === 'PB'),
             });
 
             // Gardien
@@ -246,7 +326,8 @@
                 icon: '🧤',
                 text: gardDiff > 0
                     ? `Bon gardien : ${fenixGardEff}% d'arrêts (vs ${advGardEff}%)`
-                    : `Gardien en difficulté : ${fenixGardEff}% d'arrêts (vs ${advGardEff}%)`
+                    : `Gardien en difficulté : ${fenixGardEff}% d'arrêts (vs ${advGardEff}%)`,
+                rows: matchData.filter(r => r[COLS.finalite] === 'But' || r[COLS.finalite] === 'Tir arrêté'),
             });
 
             // Supériorités/infériorités numériques — bilan agrégé (cf. computeSuperiorites)
@@ -256,7 +337,11 @@
                 icon: supDiff > 0 ? '💪' : '⚠️',
                 text: supDiff > 0
                     ? `Bilan supériorités gagné : FENIX ${sup.fenix.buts} – ${sup.adv.buts} Adversaire`
-                    : `Bilan supériorités perdu : FENIX ${sup.fenix.buts} – ${sup.adv.buts} Adversaire`
+                    : `Bilan supériorités perdu : FENIX ${sup.fenix.buts} – ${sup.adv.buts} Adversaire`,
+                rows: matchData.filter(r => {
+                    const phase = (r[COLS.phase_att] || '').toString().trim();
+                    return (phase.includes('+') || phase.includes('-')) && !!(r[COLS.possession] || '').toString().trim();
+                }),
             });
 
             // Momentum MT2 (si données période fiables)
@@ -271,7 +356,8 @@
                     icon: delta > 0 ? '📈' : '📉',
                     text: delta > 0
                         ? `FENIX meilleur en MT2 : ${fMT2}-${aMT2} (vs MT1 ${fMT1}-${aMT1})`
-                        : `Déclin en MT2 : ${fMT2}-${aMT2} (vs MT1 ${fMT1}-${aMT1})`
+                        : `Déclin en MT2 : ${fMT2}-${aMT2} (vs MT1 ${fMT1}-${aMT1})`,
+                    rows: matchData.filter(r => r[COLS.resultat] === 'But'),
                 });
             }
 
@@ -287,9 +373,11 @@
             let html = `<div class="ia-diagnostic ${resultClass}"><h4>${resultText}</h4></div>`;
             if (top3.length === 0) {
                 html += `<p style="color:#6B7280;font-size:0.85rem;">Pas assez de données pour générer un résumé.</p>`;
+                window._anResumeRows = [];
             } else {
-                top3.forEach(p => {
-                    html += `<div class="ia-point"><span class="ia-point-icon">${p.icon}</span><span>${p.text}</span></div>`;
+                window._anResumeRows = top3.map(p => p.rows || []);
+                top3.forEach((p, i) => {
+                    html += `<div class="ia-point ia-point-clickable" onclick="_openResumePoint(${i})" title="Voir le détail"><span class="ia-point-icon">${p.icon}</span><span>${p.text}</span></div>`;
                 });
             }
             // STORY-39 — le résumé s'affiche désormais dans le bloc "Essentiel" en tête de page

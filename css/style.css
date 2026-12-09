@@ -1166,6 +1166,12 @@
             line-height: 1.2;
         }
 
+        /* v350 — stats cliquables (carte terrain FENIX/Adversaire) : ouvrent le détail des lignes
+           concernées dans #an-detail-panel sans pousser la page (cf. .slide-panel). */
+        .mtc-clickable { cursor: pointer; border-radius: 6px; transition: background 120ms; }
+        .mtc-clickable:hover { background: rgba(10,36,99,0.08); }
+        [data-theme="dark"] .mtc-clickable:hover { background: rgba(255,255,255,0.12); }
+
         .match-card-bar {
             display: flex;
             justify-content: flex-end;
@@ -1672,6 +1678,11 @@
             background: rgba(0,0,0,0.03);
             border-radius: 8px;
         }
+
+        /* v350 — les 3 points du Résumé ouvrent le détail des lignes concernées au clic. */
+        .ia-point-clickable { cursor: pointer; transition: background 120ms; }
+        .ia-point-clickable:hover { background: rgba(10,36,99,0.1); }
+        [data-theme="dark"] .ia-point-clickable:hover { background: rgba(255,255,255,0.12); }
 
         .ia-point-icon {
             flex-shrink: 0;
