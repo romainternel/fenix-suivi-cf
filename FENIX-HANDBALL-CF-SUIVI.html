@@ -16,16 +16,16 @@
     <script src="https://cdn.jsdelivr.net/npm/pptxgenjs@3.12.0/dist/pptxgen.bundle.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.112.4/dist/umd/supabase.min.js"></script>
-    <link rel="stylesheet" href="css/style.css?v=353">
-    <script src="js/supabase-client.js?v=353"></script>
-    <script src="js/utils.js?v=353"></script>
-    <script src="js/player-photos.js?v=353"></script>
-    <script src="js/impact-images.js?v=353"></script>
-    <script src="js/player-mode.js?v=353"></script>
-    <script src="js/page-joueurs.js?v=353"></script>
-    <script src="js/page-notes-graph.js?v=353"></script>
-    <script src="js/page-analyse.js?v=353"></script>
-    <script src="js/page-faceaface.js?v=353"></script>
+    <link rel="stylesheet" href="css/style.css?v=354">
+    <script src="js/supabase-client.js?v=354"></script>
+    <script src="js/utils.js?v=354"></script>
+    <script src="js/player-photos.js?v=354"></script>
+    <script src="js/impact-images.js?v=354"></script>
+    <script src="js/player-mode.js?v=354"></script>
+    <script src="js/page-joueurs.js?v=354"></script>
+    <script src="js/page-notes-graph.js?v=354"></script>
+    <script src="js/page-analyse.js?v=354"></script>
+    <script src="js/page-faceaface.js?v=354"></script>
 </head>
 <body>
 
@@ -597,14 +597,23 @@
 
                 <div id="analyse-empty">
                     <!-- Menu latéral vue saison (v351 — même mécanisme _analyseTab(), même style que
-                         la vue match ; 2 items au lieu de 3, pas d'équivalent "Terrain" ici puisque
-                         #match-block-section est déjà toujours visible en vue saison indépendamment. -->
+                         la vue match. v353 — item "MAP" ajouté (retour Romain : "toujours même
+                         problème quand on sélectionne saison complète" — le bloc #match-block-section
+                         restait affiché en permanence au-dessus du menu au lieu d'être rangé derrière
+                         un clic comme en vue match) : #match-block-section est désormais déplacé dans
+                         #an-tab-saison-terrain quand cet onglet est actif, et masqué (retour dans
+                         #match-block-home) sinon — même mécanisme de reparenting que la vue match,
+                         cf. _analyseTab(). Onglet par défaut inchangé (Tactique, pas MAP) : ce choix
+                         est explicite dans updateAnalysePage(), pas dépendant de l'ordre des boutons. -->
                     <div class="an-side-layout">
                         <nav class="an-side-nav" role="tablist" aria-orientation="vertical">
+                            <button class="an-side-btn" data-tab="terrain" role="tab" aria-selected="false" onclick="_analyseTab('terrain')">MAP</button>
                             <button class="an-side-btn active" data-tab="tactique" role="tab" aria-selected="true" onclick="_analyseTab('tactique')">Tactique</button>
                             <button class="an-side-btn" data-tab="tendances" role="tab" aria-selected="false" onclick="_analyseTab('tendances')">Tendances</button>
                         </nav>
                         <div class="an-side-content">
+                            <div id="an-tab-saison-terrain" class="an-tab-panel" style="display:none"></div>
+
                             <div id="an-tab-saison-tactique" class="an-tab-panel">
                                 <div id="enc-familles-section-saison"></div>
                             </div>

@@ -194,24 +194,27 @@
         // placeholder) et ferait atterrir un utilisateur déjà ouvert sur cette page avant la mise à
         // jour sur l'onglet vide plutôt que sur "Analyse & chiffres clés" par défaut.
         // v353 — "terrain"/MAP n'a plus de simple bascule d'affichage sur place : #match-block-section
-        // (un seul jeu d'éléments, #terrain-canvas etc., partagé avec la vue saison, ne peut pas être
-        // dupliqué) est physiquement déplacé (appendChild) entre #an-tab-terrain (vue match, onglet MAP
-        // actif — s'affiche en ligne dans le panneau de contenu, comme les 2 autres onglets) et
-        // #match-block-home (son emplacement d'origine dans le HTML — vue saison, où il doit rester
-        // toujours visible hors de tout menu ; ou vue match quand un autre onglet est actif, où il
-        // reste présent mais masqué). Évite de refaire ce déplacement sans raison en vérifiant le
-        // parent actuel avant d'appeler appendChild (déplacer un noeud déjà au bon endroit ne fait
-        // rien de mal, mais ce n'est pas la convention appliquée ici).
+        // (un seul jeu d'éléments, #terrain-canvas etc., partagé entre vue match et vue saison, ne peut
+        // pas être dupliqué) est physiquement déplacé (appendChild) entre un panneau "MAP" dédié à
+        // chaque vue (#an-tab-terrain en vue match, #an-tab-saison-terrain en vue saison — onglet MAP
+        // actif, bloc affiché en ligne dans le panneau de contenu comme les autres onglets) et
+        // #match-block-home (son emplacement d'origine dans le HTML, utilisé dans les deux vues comme
+        // port d'attache "masqué" quand un autre onglet que MAP est actif). Avant v353, le bloc restait
+        // toujours visible en vue saison indépendamment du menu — retour Romain ("toujours même
+        // problème quand on sélectionne saison complète") : il doit désormais être rangé derrière un
+        // clic MAP comme en vue match, dans les deux vues. Évite de refaire ce déplacement sans raison
+        // en vérifiant le parent actuel avant d'appeler appendChild (déplacer un noeud déjà au bon
+        // endroit ne fait rien de mal, mais ce n'est pas la convention appliquée ici).
         const AN_TABS_MATCH  = ['overview', 'terrain', 'tactique'];
-        const AN_TABS_SAISON = ['tactique', 'tendances'];
+        const AN_TABS_SAISON = ['terrain', 'tactique', 'tendances'];
         function _analyseTab(tab) {
             const isMatch = !!document.getElementById('filter-match-global').value;
             const tabs = isMatch ? AN_TABS_MATCH : AN_TABS_SAISON;
-            if (!tabs.includes(tab)) tab = tabs[0];
+            if (!tabs.includes(tab)) tab = isMatch ? 'overview' : 'tactique';
             sessionStorage.setItem(isMatch ? 'an_active_tab_match' : 'an_active_tab_saison', tab);
             const terrainEl = document.getElementById('match-block-section');
             const terrainHome = document.getElementById('match-block-home');
-            const terrainSlotMatch = document.getElementById('an-tab-terrain');
+            const terrainSlot = document.getElementById(isMatch ? 'an-tab-terrain' : 'an-tab-saison-terrain');
 
             if (isMatch) {
                 document.getElementById('analyse-content').querySelectorAll('.an-side-btn').forEach(b => {
@@ -223,26 +226,22 @@
                     const el = document.getElementById('an-tab-' + t);
                     if (el) el.style.display = (t === tab) ? 'block' : 'none';
                 });
-                if (terrainSlotMatch) terrainSlotMatch.style.display = (tab === 'terrain') ? 'block' : 'none';
-                if (terrainEl) {
-                    const target = (tab === 'terrain') ? terrainSlotMatch : terrainHome;
-                    if (target && terrainEl.parentElement !== target) target.appendChild(terrainEl);
-                    terrainEl.style.display = (tab === 'terrain') ? '' : 'none';
-                }
             } else {
                 document.getElementById('analyse-empty').querySelectorAll('.an-side-btn').forEach(b => {
                     const active = b.dataset.tab === tab;
                     b.classList.toggle('active', active);
                     b.setAttribute('aria-selected', active ? 'true' : 'false');
                 });
-                tabs.forEach(t => {
+                ['tactique', 'tendances'].forEach(t => {
                     const el = document.getElementById('an-tab-saison-' + t);
                     if (el) el.style.display = (t === tab) ? 'block' : 'none';
                 });
-                if (terrainEl && terrainHome) {
-                    if (terrainEl.parentElement !== terrainHome) terrainHome.appendChild(terrainEl);
-                    terrainEl.style.display = ''; // toujours visible en vue saison
-                }
+            }
+            if (terrainSlot) terrainSlot.style.display = (tab === 'terrain') ? 'block' : 'none';
+            if (terrainEl) {
+                const target = (tab === 'terrain') ? terrainSlot : terrainHome;
+                if (target && terrainEl.parentElement !== target) target.appendChild(terrainEl);
+                terrainEl.style.display = (tab === 'terrain') ? '' : 'none';
             }
 
             // Canvas dimensionnés via clientWidth du conteneur : redessiner à l'ouverture de
@@ -250,7 +249,7 @@
             if (isMatch && tab === 'overview' && window._currentMatchName && window._currentMatchData) {
                 drawTimeline(window._currentMatchName, window._currentMatchData);
                 renderSeriesEtPannes(window._currentMatchData);
-            } else if (isMatch && tab === 'terrain') {
+            } else if (tab === 'terrain') {
                 requestAnimationFrame(() => drawTerrain(_lastTerrainData));
             } else if (!isMatch && tab === 'tactique') {
                 requestAnimationFrame(() => _drawEncChart());
