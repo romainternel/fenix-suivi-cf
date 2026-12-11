@@ -187,14 +187,21 @@
         // STORY-40 — Onglets page Analyse regroupés 5→3 en vue match, 2 en vue saison (structure
         // calquée sur pmTab(), js/player-mode.js).
         // v351 — vue match : 3 items (menu latéral .an-side-nav/.an-side-btn, remplace les 3 onglets
-        // horizontaux "Vue d'ensemble/Tactique/Notes & Outils" de STORY-40). "terrain" n'a pas son
-        // propre panneau — il pilote #match-block-section, physiquement situé hors du menu car
-        // partagé avec la vue saison (toujours visible là-bas, cf. branche else ci-dessous). Clé
-        // sessionStorage séparée par vue (an_active_tab_match / an_active_tab_saison, avant v351 une
-        // seule clé an_active_tab partagée) : un "tactique" déjà en mémoire depuis l'ancien système
-        // d'onglets (contenu riche) resterait sinon valide dans le nouveau menu (même nom, désormais
-        // un simple placeholder) et ferait atterrir un utilisateur déjà ouvert sur cette page avant la
-        // mise à jour sur l'onglet vide plutôt que sur "Analyse & chiffres clés" par défaut.
+        // horizontaux "Vue d'ensemble/Tactique/Notes & Outils" de STORY-40). Clé sessionStorage
+        // séparée par vue (an_active_tab_match / an_active_tab_saison, avant v351 une seule clé
+        // an_active_tab partagée) : un "tactique" déjà en mémoire depuis l'ancien système d'onglets
+        // (contenu riche) resterait sinon valide dans le nouveau menu (même nom, désormais un simple
+        // placeholder) et ferait atterrir un utilisateur déjà ouvert sur cette page avant la mise à
+        // jour sur l'onglet vide plutôt que sur "Analyse & chiffres clés" par défaut.
+        // v353 — "terrain"/MAP n'a plus de simple bascule d'affichage sur place : #match-block-section
+        // (un seul jeu d'éléments, #terrain-canvas etc., partagé avec la vue saison, ne peut pas être
+        // dupliqué) est physiquement déplacé (appendChild) entre #an-tab-terrain (vue match, onglet MAP
+        // actif — s'affiche en ligne dans le panneau de contenu, comme les 2 autres onglets) et
+        // #match-block-home (son emplacement d'origine dans le HTML — vue saison, où il doit rester
+        // toujours visible hors de tout menu ; ou vue match quand un autre onglet est actif, où il
+        // reste présent mais masqué). Évite de refaire ce déplacement sans raison en vérifiant le
+        // parent actuel avant d'appeler appendChild (déplacer un noeud déjà au bon endroit ne fait
+        // rien de mal, mais ce n'est pas la convention appliquée ici).
         const AN_TABS_MATCH  = ['overview', 'terrain', 'tactique'];
         const AN_TABS_SAISON = ['tactique', 'tendances'];
         function _analyseTab(tab) {
@@ -203,6 +210,8 @@
             if (!tabs.includes(tab)) tab = tabs[0];
             sessionStorage.setItem(isMatch ? 'an_active_tab_match' : 'an_active_tab_saison', tab);
             const terrainEl = document.getElementById('match-block-section');
+            const terrainHome = document.getElementById('match-block-home');
+            const terrainSlotMatch = document.getElementById('an-tab-terrain');
 
             if (isMatch) {
                 document.getElementById('analyse-content').querySelectorAll('.an-side-btn').forEach(b => {
@@ -214,7 +223,12 @@
                     const el = document.getElementById('an-tab-' + t);
                     if (el) el.style.display = (t === tab) ? 'block' : 'none';
                 });
-                if (terrainEl) terrainEl.style.display = (tab === 'terrain') ? '' : 'none';
+                if (terrainSlotMatch) terrainSlotMatch.style.display = (tab === 'terrain') ? 'block' : 'none';
+                if (terrainEl) {
+                    const target = (tab === 'terrain') ? terrainSlotMatch : terrainHome;
+                    if (target && terrainEl.parentElement !== target) target.appendChild(terrainEl);
+                    terrainEl.style.display = (tab === 'terrain') ? '' : 'none';
+                }
             } else {
                 document.getElementById('analyse-empty').querySelectorAll('.an-side-btn').forEach(b => {
                     const active = b.dataset.tab === tab;
@@ -225,7 +239,10 @@
                     const el = document.getElementById('an-tab-saison-' + t);
                     if (el) el.style.display = (t === tab) ? 'block' : 'none';
                 });
-                if (terrainEl) terrainEl.style.display = ''; // toujours visible en vue saison
+                if (terrainEl && terrainHome) {
+                    if (terrainEl.parentElement !== terrainHome) terrainHome.appendChild(terrainEl);
+                    terrainEl.style.display = ''; // toujours visible en vue saison
+                }
             }
 
             // Canvas dimensionnés via clientWidth du conteneur : redessiner à l'ouverture de

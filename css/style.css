@@ -3055,13 +3055,18 @@
 
         /* Menu latéral page Analyse (STORY-14, restructuré v351 — remplace les anciens onglets
            horizontaux soulignés .an-tabs/.an-tab-btn, retirés : partagé par la vue match
-           (#analyse-content, 3 items) et la vue saison (#analyse-empty, 2 items). */
+           (#analyse-content, 3 items) et la vue saison (#analyse-empty, 2 items).
+           v353 — rétréci (210px→150px, retour Romain : "rétrécir le clickable gauche pour qu'on
+           puisse voir tout le temps") : les libellés les plus longs ("Analyse & chiffres clés")
+           passent sur 2 lignes (white-space normal par défaut, pas besoin de règle dédiée) plutôt
+           que de forcer une colonne large à chaque fois. */
         .an-side-layout { display: flex; gap: 1.25rem; align-items: flex-start; margin: 16px 0; }
-        .an-side-nav { display: flex; flex-direction: column; gap: 2px; flex: 0 0 210px; }
+        .an-side-nav { display: flex; flex-direction: column; gap: 2px; flex: 0 0 150px; }
         .an-side-btn {
             background: none; border: none; border-left: 3px solid transparent; border-radius: 0 8px 8px 0;
-            padding: 0.65rem 0.9rem; font-size: 0.85rem; font-weight: 700; letter-spacing: 0.3px;
+            padding: 0.6rem 0.75rem; font-size: 0.82rem; font-weight: 700; letter-spacing: 0.3px;
             font-family: 'Inter', sans-serif; color: #64748B; cursor: pointer; text-align: left;
+            line-height: 1.25;
             transition: color 0.15s ease, border-color 0.15s ease, background 0.15s ease;
         }
         .an-side-btn:hover { color: #1E293B; background: rgba(10,36,99,0.05); }

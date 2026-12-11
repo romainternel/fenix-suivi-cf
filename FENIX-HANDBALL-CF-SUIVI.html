@@ -16,16 +16,16 @@
     <script src="https://cdn.jsdelivr.net/npm/pptxgenjs@3.12.0/dist/pptxgen.bundle.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.112.4/dist/umd/supabase.min.js"></script>
-    <link rel="stylesheet" href="css/style.css?v=352">
-    <script src="js/supabase-client.js?v=352"></script>
-    <script src="js/utils.js?v=352"></script>
-    <script src="js/player-photos.js?v=352"></script>
-    <script src="js/impact-images.js?v=352"></script>
-    <script src="js/player-mode.js?v=352"></script>
-    <script src="js/page-joueurs.js?v=352"></script>
-    <script src="js/page-notes-graph.js?v=352"></script>
-    <script src="js/page-analyse.js?v=352"></script>
-    <script src="js/page-faceaface.js?v=352"></script>
+    <link rel="stylesheet" href="css/style.css?v=353">
+    <script src="js/supabase-client.js?v=353"></script>
+    <script src="js/utils.js?v=353"></script>
+    <script src="js/player-photos.js?v=353"></script>
+    <script src="js/impact-images.js?v=353"></script>
+    <script src="js/player-mode.js?v=353"></script>
+    <script src="js/page-joueurs.js?v=353"></script>
+    <script src="js/page-notes-graph.js?v=353"></script>
+    <script src="js/page-analyse.js?v=353"></script>
+    <script src="js/page-faceaface.js?v=353"></script>
 </head>
 <body>
 
@@ -391,12 +391,17 @@
                  essentiel-match a déplacé dans le panneau "Analyse & chiffres clés" (v351, cf. ci-dessous). -->
             <div id="essentiel-saison" class="essentiel" style="display:none;"></div>
 
-            <!-- STORY-41 / v351 — Bloc Terrain + stats équipes : toujours visible en vue saison,
-                 affiché/masqué via le menu latéral de la vue match (cf. _analyseTab()) — plus d'accordéon
-                 manuel, la visibilité est pilotée par la sélection du menu plutôt que par un clic ici. -->
+            <!-- STORY-41 / v351-353 — Bloc Terrain + stats équipes : toujours visible en vue saison,
+                 affiché/masqué via le menu latéral de la vue match (cf. _analyseTab()). #match-block-home
+                 est l'emplacement "par défaut" de #match-block-section (vue saison, ou vue match quand
+                 l'onglet MAP n'est pas actif) — v353 déplace physiquement #match-block-section (un seul
+                 jeu d'éléments, #terrain-canvas etc., ne peut pas être dupliqué) dans #an-tab-terrain
+                 quand ce dernier est actif en vue match, pour qu'il s'affiche en ligne dans le panneau de
+                 contenu plutôt que de rester au-dessus du menu (retour Romain : "ça passe en dessous"). -->
+            <div id="match-block-home">
             <div class="section" id="match-block-section">
                 <div class="terrain-block-header">
-                    <span>🏟️ Terrain &amp; Comparatif FENIX / Adversaire</span>
+                    <span>🏟️ MAP</span>
                 </div>
                 <div class="terrain-block-body">
                 <div class="no-data" id="match-block-empty" style="display:none">
@@ -504,6 +509,7 @@
                 </div>
                 </div>
             </div>
+            </div>
 
             <div class="analyse-separator"></div>
 
@@ -520,7 +526,7 @@
                     <div class="an-side-layout">
                         <nav class="an-side-nav" role="tablist" aria-orientation="vertical">
                             <button class="an-side-btn active" data-tab="overview" role="tab" aria-selected="true" onclick="_analyseTab('overview')">Analyse &amp; chiffres clés</button>
-                            <button class="an-side-btn" data-tab="terrain" role="tab" aria-selected="false" onclick="_analyseTab('terrain')">Terrain FENIX / Adversaire</button>
+                            <button class="an-side-btn" data-tab="terrain" role="tab" aria-selected="false" onclick="_analyseTab('terrain')">MAP</button>
                             <button class="an-side-btn" data-tab="tactique" role="tab" aria-selected="false" onclick="_analyseTab('tactique')">Tactique</button>
                         </nav>
                         <div class="an-side-content">
@@ -572,6 +578,12 @@
                                     <div id="enc-bascule-section"></div>
                                 </div>
                             </div>
+
+                            <!-- v353 — #match-block-section est déplacé ici (appendChild, cf. _analyseTab())
+                                 quand l'onglet MAP est actif en vue match ; reste à sa place d'origine
+                                 (#match-block-home) le reste du temps. Ce panneau n'a pas de contenu HTML
+                                 propre, il ne sert que de point d'ancrage au déplacement. -->
+                            <div id="an-tab-terrain" class="an-tab-panel" style="display:none"></div>
 
                             <!-- v351 — Tactique vidée de son contenu (familles d'enclenchement/intentions
                                  attaque + Gardien × systèmes adverses retirés, demande Romain) : contenu à
