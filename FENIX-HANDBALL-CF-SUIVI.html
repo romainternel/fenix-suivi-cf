@@ -16,16 +16,16 @@
     <script src="https://cdn.jsdelivr.net/npm/pptxgenjs@3.12.0/dist/pptxgen.bundle.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.112.4/dist/umd/supabase.min.js"></script>
-    <link rel="stylesheet" href="css/style.css?v=351">
-    <script src="js/supabase-client.js?v=351"></script>
-    <script src="js/utils.js?v=351"></script>
-    <script src="js/player-photos.js?v=351"></script>
-    <script src="js/impact-images.js?v=351"></script>
-    <script src="js/player-mode.js?v=351"></script>
-    <script src="js/page-joueurs.js?v=351"></script>
-    <script src="js/page-notes-graph.js?v=351"></script>
-    <script src="js/page-analyse.js?v=351"></script>
-    <script src="js/page-faceaface.js?v=351"></script>
+    <link rel="stylesheet" href="css/style.css?v=352">
+    <script src="js/supabase-client.js?v=352"></script>
+    <script src="js/utils.js?v=352"></script>
+    <script src="js/player-photos.js?v=352"></script>
+    <script src="js/impact-images.js?v=352"></script>
+    <script src="js/player-mode.js?v=352"></script>
+    <script src="js/page-joueurs.js?v=352"></script>
+    <script src="js/page-notes-graph.js?v=352"></script>
+    <script src="js/page-analyse.js?v=352"></script>
+    <script src="js/page-faceaface.js?v=352"></script>
 </head>
 <body>
 
@@ -584,18 +584,23 @@
                 </div>
 
                 <div id="analyse-empty">
-                    <!-- Onglets vue saison (STORY-40) : même mécanisme _analyseTab(), 2 sections -->
-                    <div class="an-tabs" role="tablist">
-                        <button class="an-tab-btn active" data-tab="tactique" role="tab" aria-selected="true" onclick="_analyseTab('tactique')">Tactique</button>
-                        <button class="an-tab-btn" data-tab="tendances" role="tab" aria-selected="false" onclick="_analyseTab('tendances')">Tendances</button>
-                    </div>
+                    <!-- Menu latéral vue saison (v351 — même mécanisme _analyseTab(), même style que
+                         la vue match ; 2 items au lieu de 3, pas d'équivalent "Terrain" ici puisque
+                         #match-block-section est déjà toujours visible en vue saison indépendamment. -->
+                    <div class="an-side-layout">
+                        <nav class="an-side-nav" role="tablist" aria-orientation="vertical">
+                            <button class="an-side-btn active" data-tab="tactique" role="tab" aria-selected="true" onclick="_analyseTab('tactique')">Tactique</button>
+                            <button class="an-side-btn" data-tab="tendances" role="tab" aria-selected="false" onclick="_analyseTab('tendances')">Tendances</button>
+                        </nav>
+                        <div class="an-side-content">
+                            <div id="an-tab-saison-tactique" class="an-tab-panel">
+                                <div id="enc-familles-section-saison"></div>
+                            </div>
 
-                    <div id="an-tab-saison-tactique" class="an-tab-panel">
-                        <div id="enc-familles-section-saison"></div>
-                    </div>
-
-                    <div id="an-tab-saison-tendances" class="an-tab-panel" style="display:none">
-                        <div id="saison-correlations"></div>
+                            <div id="an-tab-saison-tendances" class="an-tab-panel" style="display:none">
+                                <div id="saison-correlations"></div>
+                            </div>
+                        </div>
                     </div>
 
                     <div class="no-data" style="margin-top:1.5rem">

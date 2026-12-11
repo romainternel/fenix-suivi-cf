@@ -734,14 +734,8 @@
         [data-theme="dark"] .tl-sp-head.tl-sp-fenix { color: var(--dk-accent); }
         [data-theme="dark"] .tl-sp-head.tl-sp-adv { color: var(--dk-red); }
         [data-theme="dark"] .tl-sp-detail { color: var(--dk-mut); }
-        /* Onglets internes page Analyse (Vue d'ensemble/Tactique/Notes & Outils, Tactique/Tendances) —
-           jamais couverts par le passage thème sombre initial (v296, restyling uniquement pastille→
-           soulignement) : le soulignement cyan de l'onglet actif était bien visible, mais son texte
-           (#0A2463, bleu marque) et le texte des onglets inactifs (#64748B) restaient quasi invisibles
-           sur le fond sombre du conteneur (retour Romain, capture d'écran). */
-        [data-theme="dark"] .an-tab-btn { color: var(--dk-mut); }
-        [data-theme="dark"] .an-tab-btn:hover { color: var(--dk-text); }
-        [data-theme="dark"] .an-tab-btn.active { color: var(--dk-accent); }
+        /* Menu latéral page Analyse (vue match + vue saison) en thème sombre — cf. .an-side-btn
+           plus bas dans ce fichier, règle déjà non scopée à une seule vue. */
 
         /* Phase 5b (2026-09-21) : page Analyse — onglet Tactique (.enc-* : cartes familles
            d'enclenchement, section Gardien). Classes déjà spécifiques à cette page (mêmes
@@ -3059,24 +3053,9 @@
         .enc-team-btn.active { background: #0A2463; border-color: #0A2463; color: #fff; }
         .enc-team-btn:hover:not(.active) { background: #E2E8F0; }
 
-        /* Onglets page Analyse (STORY-14) — structure/taille de .pm-tab-btn (mode joueur),
-           couleurs de .enc-team-btn : .pm-tab-btn est prévu pour un fond sombre (.pm-bar),
-           illisible sur le fond blanc de la page Analyse. Habillage définitif en STORY-16. */
-        /* Onglets soulignés (même style que le bandeau principal et la sous-nav Joueurs,
-           "toute la structure" — remplace l'ancien style pastille pleine) */
-        .an-tabs { display: flex; gap: 4px; flex-wrap: wrap; margin: 16px 0; border-bottom: 1px solid #E2E8F0; }
-        .an-tab-btn {
-            background: none; border: none; border-bottom: 3px solid transparent; border-radius: 0;
-            padding: 0.55rem 0.9rem 0.45rem; font-size: 0.85rem; font-weight: 700; letter-spacing: 0.3px;
-            font-family: 'Inter', sans-serif; color: #64748B; cursor: pointer;
-            transition: color 0.15s ease, border-color 0.15s ease; white-space: nowrap;
-        }
-        .an-tab-btn:hover { color: #1E293B; }
-        .an-tab-btn.active { color: #0A2463; border-bottom-color: #31CBE8; }
-        .an-tab-btn:focus-visible { outline: 2px solid #31CBE8; outline-offset: -2px; }
-
-        /* v351 — menu latéral vue match (remplace .an-tabs pour #analyse-content uniquement ;
-           la vue saison #analyse-empty garde .an-tabs/.an-tab-btn tel quel, hors scope). */
+        /* Menu latéral page Analyse (STORY-14, restructuré v351 — remplace les anciens onglets
+           horizontaux soulignés .an-tabs/.an-tab-btn, retirés : partagé par la vue match
+           (#analyse-content, 3 items) et la vue saison (#analyse-empty, 2 items). */
         .an-side-layout { display: flex; gap: 1.25rem; align-items: flex-start; margin: 16px 0; }
         .an-side-nav { display: flex; flex-direction: column; gap: 2px; flex: 0 0 210px; }
         .an-side-btn {

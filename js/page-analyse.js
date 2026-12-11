@@ -205,7 +205,7 @@
             const terrainEl = document.getElementById('match-block-section');
 
             if (isMatch) {
-                document.querySelectorAll('.an-side-nav .an-side-btn').forEach(b => {
+                document.getElementById('analyse-content').querySelectorAll('.an-side-btn').forEach(b => {
                     const active = b.dataset.tab === tab;
                     b.classList.toggle('active', active);
                     b.setAttribute('aria-selected', active ? 'true' : 'false');
@@ -216,7 +216,7 @@
                 });
                 if (terrainEl) terrainEl.style.display = (tab === 'terrain') ? '' : 'none';
             } else {
-                document.getElementById('analyse-empty').querySelectorAll('.an-tab-btn').forEach(b => {
+                document.getElementById('analyse-empty').querySelectorAll('.an-side-btn').forEach(b => {
                     const active = b.dataset.tab === tab;
                     b.classList.toggle('active', active);
                     b.setAttribute('aria-selected', active ? 'true' : 'false');
