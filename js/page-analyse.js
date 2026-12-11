@@ -168,16 +168,14 @@
             generateResume3Points(matchFilter, matchData, hasPeriode);
             generateIndicateurs(matchFilter, matchData, hasPeriode);
             _momentsCles = [];
-            _bascules = [];
             findMomentsCles(matchFilter, matchData);
-            _bascules = detectAllBascules(getSortedGoals(matchData), matchData);
             window._currentMatchName = matchFilter;
             window._currentMatchData = matchData;
-            drawTimeline(matchFilter, matchData);
-            renderSeriesEtPannes(matchData);
-            const _tlCanvas = document.getElementById('timeline-canvas');
-            if (_tlCanvas && !_tlCanvas._tooltipInit) { initTimelineTooltip(); _tlCanvas._tooltipInit = true; }
-            renderBasculContext(matchData, _bascules);
+            // v355 — Évolution du score (timeline) et Bascules du match retirées de la vue match
+            // (demande Romain, "on l'a déjà dans face à face") : #timeline-canvas/#enc-bascule-section
+            // n'existent plus dans #an-tab-overview, cf. CLAUDE.md. drawTimeline()/renderSeriesEtPannes()/
+            // renderBasculContext()/detectAllBascules() restent définies (réutilisées par Face à Face via
+            // computeSeriesEtPannes(), ou simplement non supprimées) mais plus appelées ici.
             // v351 — familles d'enclenchement/Gardien retirés de la vue match (demande Romain) :
             // renderEncFamillesSection()/renderGardienEncSection() ne sont plus appelées ici.
             // renderEncFamillesSection() reste utilisée par la vue saison (branche ci-dessus).
@@ -246,10 +244,7 @@
 
             // Canvas dimensionnés via clientWidth du conteneur : redessiner à l'ouverture de
             // l'onglet évite un canvas figé sur la taille du dernier onglet actif au moment du rendu.
-            if (isMatch && tab === 'overview' && window._currentMatchName && window._currentMatchData) {
-                drawTimeline(window._currentMatchName, window._currentMatchData);
-                renderSeriesEtPannes(window._currentMatchData);
-            } else if (tab === 'terrain') {
+            if (tab === 'terrain') {
                 requestAnimationFrame(() => drawTerrain(_lastTerrainData));
             } else if (!isMatch && tab === 'tactique') {
                 requestAnimationFrame(() => _drawEncChart());

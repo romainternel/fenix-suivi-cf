@@ -422,9 +422,30 @@ function _faComputeNorm(matchData) {
     return { max1, maxAll, hasTwo };
 }
 
+// v355 — 2 manières d'afficher ce même graphique (retour Romain : "Permet de voir le graph évolution
+// du score de deux manière. Celle déjà en place et celle en photo", capture jointe d'un artefact
+// externe FRANCE/ALLEMAGNE à deux courbes de score cumulé) : "Écart" (celle déjà en place depuis
+// v338-340, une seule courbe = l'écart FENIX-adversaire autour d'une ligne médiane) et "Score"
+// (nouvelle, calquée sur la capture — 2 courbes de score cumulé, une par équipe, zone colorée entre
+// les deux courbes plutôt qu'autour d'une médiane). Choix persistant (sessionStorage, comme
+// window._faMode/_faPeriode) ; les couloirs Séries/Pannes sous la courbe (v340) et la liste détaillée
+// en dessous (#fa-tl-series-pannes) sont IDENTIQUES dans les 2 modes — seule la représentation du
+// score lui-même change, d'où l'extraction de leur dessin dans _faDrawCouloirs(), partagée.
+const FA_TL_MODES = [['ecart', 'Écart'], ['score', 'Score']];
+
+function _setFaTlMode(mode) {
+    window._faTlMode = mode;
+    sessionStorage.setItem('fa_tl_mode', mode);
+    _faRefreshBoth();
+}
+
 function _faDerouleHtml() {
+    const mode = window._faTlMode || sessionStorage.getItem('fa_tl_mode') || 'ecart';
+    window._faTlMode = mode;
+    const btns = FA_TL_MODES.map(([key, label]) => `<button class="enc-pie-mode-btn${mode === key ? ' active' : ''}" onclick="_setFaTlMode('${key}')">${_escapeHtml(label)}</button>`).join('');
     return `
         <div class="fa-card">
+            <div class="fa-subnav">${btns}</div>
             <div id="fa-tl-scores" class="timeline-scores"></div>
             <div class="timeline-container fa-tl-container"><canvas id="fa-tl-canvas"></canvas></div>
         </div>
@@ -433,7 +454,81 @@ function _faDerouleHtml() {
         </div>`;
 }
 
-function _faDrawTimeline(matchData, advLabel) {
+// Couloirs Séries/Pannes sous la courbe (v340) — reprise fidèle du mécanisme de l'artefact externe
+// U21 FRANCE (fonction drawTimeline()/bar() : 3 "couloirs" canvas, chacun une rangée de barres
+// arrondies positionnées par posToX(p0)..posToX(p1), SUR LE MÊME AXE DES MINUTES que la courbe au-
+// dessus). Extraite en fonction partagée en v355 pour être appelée identiquement par les 2 modes
+// Écart/Score (_faDrawTimelineEcart/_faDrawTimelineScore) — zéro changement de comportement par
+// rapport à v340 pour le mode Écart. Toujours posToX(p) où p est déjà la position normalisée 0-30/
+// 30-60 (computeSeriesEtPannes()/_tlNormPos(), page-analyse.js), jamais la position vidéo brute.
+function _faDrawCouloirs(ctx, posToX, padding, logicalW, graphHeight, matchData, norm, advLabel) {
+    const axisY = padding.top + graphHeight;
+    const spList  = (typeof computeSeriesEtPannes === 'function') ? computeSeriesEtPannes(matchData, norm) : [];
+    const series   = spList.filter(e => e.type === 'serie');
+    const pannesFx = spList.filter(e => e.type === 'panne' && e.isFenix);
+    const pannesAd = spList.filter(e => e.type === 'panne' && !e.isFenix);
+    const laneS = axisY + 40, laneF = axisY + 66, laneA = axisY + 92;
+    const mn = p => Math.round(p) + "'";
+
+    function laneLabel(y, txt) {
+        ctx.font = 'bold 10px Inter, sans-serif';
+        ctx.textAlign = 'left';
+        ctx.fillStyle = '#94A3B8';
+        ctx.fillText(txt, padding.left, y - 11);
+        ctx.strokeStyle = '#E5E7EB';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(padding.left, y);
+        ctx.lineTo(logicalW - padding.right, y);
+        ctx.stroke();
+    }
+    laneLabel(laneS, 'Séries');
+    laneLabel(laneF, 'Pannes FENIX');
+    laneLabel(laneA, 'Pannes ' + advLabel);
+
+    function drawBar(y, p0, p1, color, label) {
+        const x0 = posToX(p0), x1 = Math.max(posToX(p1), x0 + 6);
+        ctx.beginPath();
+        if (ctx.roundRect) ctx.roundRect(x0, y - 8, x1 - x0, 16, 4); else ctx.rect(x0, y - 8, x1 - x0, 16);
+        ctx.fillStyle = color;
+        ctx.fill();
+        ctx.font = 'bold 10px Inter, sans-serif';
+        ctx.textAlign = 'center';
+        const tw = ctx.measureText(label).width;
+        if (x1 - x0 >= tw + 8) { ctx.fillStyle = '#fff'; ctx.fillText(label, (x0 + x1) / 2, y + 3.5); }
+        else { ctx.fillStyle = color; ctx.fillText(label, (x0 + x1) / 2, y - 12); }
+        return { x0, x1 };
+    }
+
+    function spTooltip(e) {
+        const nom = e.isFenix ? 'FENIX' : advLabel;
+        const col = e.isFenix ? '#0A2463' : '#DC2626';
+        if (e.type === 'serie') {
+            return `<span style="color:${col};font-weight:700">Série attaque ${_escapeHtml(nom)} · ${e.n}-0</span><br>de ${mn(e.p0)} à ${mn(e.p1)} · le score passe de ${e.bf}-${e.ba} à ${e.f}-${e.a}`;
+        }
+        const parts = [];
+        if (e.byTime) parts.push(Math.round(e.d) + ' min');
+        if (e.byPoss) parts.push(e.n + ' possession' + (e.n > 1 ? 's' : '') + ' ratée' + (e.n > 1 ? 's' : ''));
+        return `<span style="color:${col};font-weight:700">Panne attaque ${_escapeHtml(nom)} · 0 but pendant ${parts.join(' · ')}</span><br>de ${mn(e.p0)} à ${mn(e.p1)}`;
+    }
+
+    series.forEach(e => {
+        const { x0, x1 } = drawBar(laneS, e.p0, e.p1, e.isFenix ? '#0A2463' : '#DC2626', e.n + '-0');
+        window._faTlHitAreas.push({ x: (x0 + x1) / 2, y: laneS, w: Math.max(x1 - x0 + 8, 16), h: 16, text: spTooltip(e) });
+    });
+    pannesFx.forEach(e => {
+        const label = e.byTime ? Math.floor(e.d) + "'" : e.n + ' poss.';
+        const { x0, x1 } = drawBar(laneF, e.p0, e.p1, 'rgba(10,36,99,0.75)', label);
+        window._faTlHitAreas.push({ x: (x0 + x1) / 2, y: laneF, w: Math.max(x1 - x0 + 8, 16), h: 16, text: spTooltip(e) });
+    });
+    pannesAd.forEach(e => {
+        const label = e.byTime ? Math.floor(e.d) + "'" : e.n + ' poss.';
+        const { x0, x1 } = drawBar(laneA, e.p0, e.p1, 'rgba(220,38,38,0.75)', label);
+        window._faTlHitAreas.push({ x: (x0 + x1) / 2, y: laneA, w: Math.max(x1 - x0 + 8, 16), h: 16, text: spTooltip(e) });
+    });
+}
+
+function _faDrawTimelineEcart(matchData, advLabel) {
     const canvas = document.getElementById('fa-tl-canvas');
     if (!canvas) return null;
     const container = canvas.parentElement;
@@ -601,80 +696,233 @@ function _faDrawTimeline(matchData, advLabel) {
         });
     });
 
-    // Couloirs Séries/Pannes sous le graphique (v340) — reprise fidèle du mécanisme de l'artefact
-    // externe U21 FRANCE (fonction drawTimeline()/bar() : 3 "couloirs" canvas, chacun une rangée de
-    // barres arrondies positionnées par posToX(p0)..posToX(p1), SUR LE MÊME AXE DES MINUTES que la
-    // courbe au-dessus — demande Romain ("remets-les en bas sur le compteur") mal comprise une
-    // première fois en v339 (marqueurs Moments clés/Bascules de la page Analyse, retirés : l'artefact
-    // ne connaît que Séries/Pannes, cf. #tlbas/fillBas() ET ces couloirs canvas qui en sont le pendant
-    // visuel aligné sur le temps). Toujours posToX(p) où p est déjà la position normalisée 0-30/30-60
-    // (computeSeriesEtPannes()/_tlNormPos(), page-analyse.js, généralisées en v338 pour accepter ce
-    // `norm` local) — jamais la position vidéo brute, cohérent avec le rappel de Romain sur les mi-temps
-    // filmées pouvant dépasser 40-45 min (arrêts de jeu non décomptés de la vidéo).
-    const axisY = padding.top + graphHeight;
-    const spList  = (typeof computeSeriesEtPannes === 'function') ? computeSeriesEtPannes(matchData, norm) : [];
-    const series   = spList.filter(e => e.type === 'serie');
-    const pannesFx = spList.filter(e => e.type === 'panne' && e.isFenix);
-    const pannesAd = spList.filter(e => e.type === 'panne' && !e.isFenix);
-    const laneS = axisY + 40, laneF = axisY + 66, laneA = axisY + 92;
-    const mn = p => Math.round(p) + "'";
+    _faDrawCouloirs(ctx, posToX, padding, logicalW, graphHeight, matchData, norm, advLabel);
 
-    function laneLabel(y, txt) {
-        ctx.font = 'bold 10px Inter, sans-serif';
-        ctx.textAlign = 'left';
-        ctx.fillStyle = '#94A3B8';
-        ctx.fillText(txt, padding.left, y - 11);
-        ctx.strokeStyle = '#E5E7EB';
-        ctx.lineWidth = 1;
+    return norm;
+}
+
+// v355 — mode "Score" (calqué sur la capture France/Allemagne jointe par Romain) : 2 courbes de
+// score cumulé (une par équipe, sommets uniquement à SES propres buts — contrairement au mode
+// Écart qui utilise un seul historique fusionné), zone colorée entre les 2 courbes (verte si FENIX
+// mène, rouge sinon) plutôt qu'autour d'une ligne médiane. Chaque courbe se termine par un palier
+// plat jusqu'à 60' (dernier score tenu). computeSeriesEtPannes()/_faDrawCouloirs() partagés à
+// l'identique avec le mode Écart (cf. commentaire plus haut) : seule la partie "courbe de score"
+// change entre les 2 modes.
+function _faBuildTeamScoreHistory(sortedGoals, isFenix, normPos) {
+    const h = [{ pos: 0, score: 0 }];
+    let c = 0;
+    sortedGoals.forEach(({ row, pos }) => {
+        if ((row[COLS.club] === 'FENIX') === isFenix) { c++; h.push({ pos: normPos(pos), score: c }); }
+    });
+    const last = h[h.length - 1];
+    if (last.pos < 60) h.push({ pos: 60, score: last.score });
+    return h;
+}
+
+function _faScoreValueAt(hist, x) {
+    if (x <= hist[0].pos) return hist[0].score;
+    for (let i = 1; i < hist.length; i++) {
+        if (x <= hist[i].pos) {
+            const a = hist[i - 1], b = hist[i];
+            const t = (b.pos - a.pos) > 0 ? (x - a.pos) / (b.pos - a.pos) : 0;
+            return a.score + t * (b.score - a.score);
+        }
+    }
+    return hist[hist.length - 1].score;
+}
+
+function _faDrawTimelineScore(matchData, advLabel) {
+    const canvas = document.getElementById('fa-tl-canvas');
+    if (!canvas) return null;
+    const container = canvas.parentElement;
+    const cw = container.clientWidth || container.offsetWidth || 600;
+    const dpr = window.devicePixelRatio || 1;
+    const logicalW = Math.max(cw, 300);
+    const logicalH = Math.max(container.clientHeight || 0, 380);
+    canvas.width  = logicalW * dpr;
+    canvas.height = logicalH * dpr;
+    canvas.style.width  = logicalW + 'px';
+    canvas.style.height = logicalH + 'px';
+    const ctx = canvas.getContext('2d');
+    ctx.scale(dpr, dpr);
+    ctx.clearRect(0, 0, logicalW, logicalH);
+
+    const sortedGoals = getSortedGoals(matchData);
+    const norm = _faComputeNorm(matchData);
+    const scoresEl = document.getElementById('fa-tl-scores');
+    if (sortedGoals.length === 0) {
+        if (scoresEl) scoresEl.textContent = 'Aucun but sur ce match.';
+        return norm;
+    }
+
+    const { max1, maxAll, hasTwo } = norm;
+    const normPos = pos => {
+        if (!hasTwo) return (pos / maxAll) * 60;
+        if (pos <= max1) return max1 > 0 ? (pos / max1) * 30 : 0;
+        return 30 + ((pos - max1) / Math.max(maxAll - max1, 1)) * 30;
+    };
+
+    let fenixScore = 0, advScore = 0;
+    sortedGoals.forEach(({ row }) => { if (row[COLS.club] === 'FENIX') fenixScore++; else advScore++; });
+    const fenixMT1G = sortedGoals.filter(g => getPeriodeNum(g.row) === 1 && g.row[COLS.club] === 'FENIX').length;
+    const advMT1G   = sortedGoals.filter(g => getPeriodeNum(g.row) === 1 && g.row[COLS.club] !== 'FENIX').length;
+    if (scoresEl) {
+        scoresEl.textContent = hasTwo
+            ? `MT1 : ${fenixMT1G}-${advMT1G} · Final : ${fenixScore}-${advScore}`
+            : `Score final : ${fenixScore}-${advScore}`;
+    }
+
+    const fenixHist = _faBuildTeamScoreHistory(sortedGoals, true, normPos);
+    const advHist   = _faBuildTeamScoreHistory(sortedGoals, false, normPos);
+
+    const padding = { top: 56, right: 30, bottom: 130, left: 36 };
+    const graphWidth  = logicalW - padding.left - padding.right;
+    const graphHeight = logicalH - padding.top  - padding.bottom;
+    const maxPos = 60;
+    const posToX = pos => padding.left + (pos / maxPos) * graphWidth;
+
+    function niceStep(maxVal) {
+        const rawStep = Math.max(maxVal, 1) / 6;
+        const mag = Math.pow(10, Math.floor(Math.log10(rawStep)));
+        const n = rawStep / mag;
+        return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 5 ? 5 : 10) * mag;
+    }
+    const topScore = Math.max(fenixScore, advScore, 1);
+    const step = niceStep(topScore);
+    const scaleMax = Math.ceil(topScore / step) * step;
+    const scoreToY = s => padding.top + graphHeight - (s / scaleMax) * graphHeight;
+
+    // Grille horizontale (score) — absente du mode Écart, propre à ce mode (axe des scores visible,
+    // comme sur la capture).
+    ctx.strokeStyle = '#E5E7EB';
+    ctx.lineWidth = 1;
+    ctx.fillStyle = '#94A3B8';
+    ctx.font = '10px Inter';
+    ctx.textAlign = 'right';
+    for (let s = 0; s <= scaleMax; s += step) {
+        const y = scoreToY(s);
         ctx.beginPath();
         ctx.moveTo(padding.left, y);
         ctx.lineTo(logicalW - padding.right, y);
         ctx.stroke();
+        ctx.fillText(String(s), padding.left - 8, y + 3);
     }
-    laneLabel(laneS, 'Séries');
-    laneLabel(laneF, 'Pannes FENIX');
-    laneLabel(laneA, 'Pannes ' + advLabel);
 
-    function drawBar(y, p0, p1, color, label) {
-        const x0 = posToX(p0), x1 = Math.max(posToX(p1), x0 + 6);
+    // Grille verticale (minutes) + ligne MI-TEMPS — identiques au mode Écart.
+    ctx.strokeStyle = '#E5E7EB';
+    ctx.lineWidth = 1;
+    ctx.fillStyle = '#94A3B8';
+    ctx.font = '10px Inter';
+    ctx.textAlign = 'center';
+    for (let min = 0; min <= maxPos; min += 10) {
+        const x = posToX(min);
         ctx.beginPath();
-        if (ctx.roundRect) ctx.roundRect(x0, y - 8, x1 - x0, 16, 4); else ctx.rect(x0, y - 8, x1 - x0, 16);
-        ctx.fillStyle = color;
-        ctx.fill();
-        ctx.font = 'bold 10px Inter, sans-serif';
+        ctx.moveTo(x, padding.top);
+        ctx.lineTo(x, padding.top + graphHeight);
+        ctx.stroke();
+        ctx.fillText(min + "'", x, padding.top + graphHeight + 16);
+    }
+    if (hasTwo) {
+        const xHalf = posToX(30);
+        ctx.save();
+        ctx.strokeStyle = '#94A3B8';
+        ctx.lineWidth = 1.5;
+        ctx.setLineDash([5, 4]);
+        ctx.beginPath();
+        ctx.moveTo(xHalf, padding.top);
+        ctx.lineTo(xHalf, padding.top + graphHeight);
+        ctx.stroke();
+        ctx.restore();
+        ctx.fillStyle = '#94A3B8';
+        ctx.font = '10px Inter';
         ctx.textAlign = 'center';
-        const tw = ctx.measureText(label).width;
-        if (x1 - x0 >= tw + 8) { ctx.fillStyle = '#fff'; ctx.fillText(label, (x0 + x1) / 2, y + 3.5); }
-        else { ctx.fillStyle = color; ctx.fillText(label, (x0 + x1) / 2, y - 12); }
-        return { x0, x1 };
+        ctx.fillText('MI-TEMPS', xHalf, padding.top - 6);
     }
 
-    function spTooltip(e) {
-        const nom = e.isFenix ? 'FENIX' : advLabel;
-        const col = e.isFenix ? '#0A2463' : '#DC2626';
-        if (e.type === 'serie') {
-            return `<span style="color:${col};font-weight:700">Série attaque ${_escapeHtml(nom)} · ${e.n}-0</span><br>de ${mn(e.p0)} à ${mn(e.p1)} · le score passe de ${e.bf}-${e.ba} à ${e.f}-${e.a}`;
+    // Zone colorée entre les 2 courbes — affinée aux points de croisement exacts (sinon la couleur
+    // d'un segment peut être fausse sur la portion après un croisement situé strictement entre 2
+    // sommets fusionnés).
+    const xsRaw = Array.from(new Set([...fenixHist.map(p => p.pos), ...advHist.map(p => p.pos)])).sort((a, b) => a - b);
+    const xs = [xsRaw[0]];
+    for (let i = 1; i < xsRaw.length; i++) {
+        const x0 = xsRaw[i - 1], x1 = xsRaw[i];
+        const d0 = _faScoreValueAt(fenixHist, x0) - _faScoreValueAt(advHist, x0);
+        const d1 = _faScoreValueAt(fenixHist, x1) - _faScoreValueAt(advHist, x1);
+        if (d0 !== 0 && d1 !== 0 && (d0 > 0) !== (d1 > 0)) {
+            xs.push(x0 + (d0 / (d0 - d1)) * (x1 - x0));
         }
-        const parts = [];
-        if (e.byTime) parts.push(Math.round(e.d) + ' min');
-        if (e.byPoss) parts.push(e.n + ' possession' + (e.n > 1 ? 's' : '') + ' ratée' + (e.n > 1 ? 's' : ''));
-        return `<span style="color:${col};font-weight:700">Panne attaque ${_escapeHtml(nom)} · 0 but pendant ${parts.join(' · ')}</span><br>de ${mn(e.p0)} à ${mn(e.p1)}`;
+        xs.push(x1);
+    }
+    for (let i = 1; i < xs.length; i++) {
+        const x0 = xs[i - 1], x1 = xs[i];
+        const mid = (x0 + x1) / 2;
+        const positive = _faScoreValueAt(fenixHist, mid) >= _faScoreValueAt(advHist, mid);
+        const f0 = _faScoreValueAt(fenixHist, x0), a0 = _faScoreValueAt(advHist, x0);
+        const f1 = _faScoreValueAt(fenixHist, x1), a1 = _faScoreValueAt(advHist, x1);
+        ctx.beginPath();
+        ctx.moveTo(posToX(x0), scoreToY(f0));
+        ctx.lineTo(posToX(x1), scoreToY(f1));
+        ctx.lineTo(posToX(x1), scoreToY(a1));
+        ctx.lineTo(posToX(x0), scoreToY(a0));
+        ctx.closePath();
+        ctx.fillStyle = positive ? 'rgba(16,185,129,0.22)' : 'rgba(239,68,68,0.22)';
+        ctx.fill();
     }
 
-    series.forEach(e => {
-        const { x0, x1 } = drawBar(laneS, e.p0, e.p1, e.isFenix ? '#0A2463' : '#DC2626', e.n + '-0');
-        window._faTlHitAreas.push({ x: (x0 + x1) / 2, y: laneS, w: Math.max(x1 - x0 + 8, 16), h: 16, text: spTooltip(e) });
+    function drawTeamLine(hist, color) {
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 2.5;
+        ctx.lineJoin = 'round';
+        ctx.beginPath();
+        hist.forEach((p, i) => {
+            const x = posToX(p.pos), y = scoreToY(p.score);
+            i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+        });
+        ctx.stroke();
+        ctx.fillStyle = color;
+        hist.forEach(p => {
+            ctx.beginPath();
+            ctx.arc(posToX(p.pos), scoreToY(p.score), 2.5, 0, Math.PI * 2);
+            ctx.fill();
+        });
+    }
+    drawTeamLine(fenixHist, '#0A2463');
+    drawTeamLine(advHist, '#DC2626');
+
+    // Légende — ligne 1 (couleur de courbe + nom + score final), ligne 2 (zone "devant").
+    const legY1 = padding.top - 36, legY2 = padding.top - 18;
+    ctx.textAlign = 'left';
+    let lx = padding.left;
+    ctx.font = '10px Inter, sans-serif';
+    ctx.fillStyle = '#0A2463'; ctx.fillRect(lx, legY1 - 8, 14, 3); lx += 18;
+    ctx.fillStyle = '#333'; ctx.fillText('FENIX', lx, legY1); lx += ctx.measureText('FENIX').width + 6;
+    ctx.font = 'bold 13px Inter'; ctx.fillStyle = '#0A2463';
+    ctx.fillText(String(fenixScore), lx, legY1); lx += ctx.measureText(String(fenixScore)).width + 22;
+    ctx.font = '10px Inter, sans-serif';
+    ctx.fillStyle = '#DC2626'; ctx.fillRect(lx, legY1 - 8, 14, 3); lx += 18;
+    ctx.fillStyle = '#333'; ctx.fillText(advLabel, lx, legY1); lx += ctx.measureText(advLabel).width + 6;
+    ctx.font = 'bold 13px Inter'; ctx.fillStyle = '#DC2626';
+    ctx.fillText(String(advScore), lx, legY1);
+
+    let lx2 = padding.left;
+    ctx.font = '10px Inter, sans-serif';
+    ctx.fillStyle = '#10B981'; ctx.fillRect(lx2, legY2 - 8, 10, 10); lx2 += 14;
+    ctx.fillStyle = '#333'; ctx.fillText('FENIX devant', lx2, legY2); lx2 += ctx.measureText('FENIX devant').width + 16;
+    ctx.fillStyle = '#EF4444'; ctx.fillRect(lx2, legY2 - 8, 10, 10); lx2 += 14;
+    ctx.fillStyle = '#333'; ctx.fillText(advLabel + ' devant', lx2, legY2);
+
+    window._faTlHitAreas = [];
+    sortedGoals.forEach(({ row, pos }) => {
+        const p = normPos(pos);
+        const f = _faScoreValueAt(fenixHist, p), a = _faScoreValueAt(advHist, p);
+        const y = scoreToY(row[COLS.club] === 'FENIX' ? f : a);
+        window._faTlHitAreas.push({
+            x: posToX(p), y, w: 16, h: 16,
+            text: `${Math.round(p)}' · FENIX <strong>${Math.round(f)}</strong> · ${_escapeHtml(advLabel)} <strong>${Math.round(a)}</strong>`,
+        });
     });
-    pannesFx.forEach(e => {
-        const label = e.byTime ? Math.floor(e.d) + "'" : e.n + ' poss.';
-        const { x0, x1 } = drawBar(laneF, e.p0, e.p1, 'rgba(10,36,99,0.75)', label);
-        window._faTlHitAreas.push({ x: (x0 + x1) / 2, y: laneF, w: Math.max(x1 - x0 + 8, 16), h: 16, text: spTooltip(e) });
-    });
-    pannesAd.forEach(e => {
-        const label = e.byTime ? Math.floor(e.d) + "'" : e.n + ' poss.';
-        const { x0, x1 } = drawBar(laneA, e.p0, e.p1, 'rgba(220,38,38,0.75)', label);
-        window._faTlHitAreas.push({ x: (x0 + x1) / 2, y: laneA, w: Math.max(x1 - x0 + 8, 16), h: 16, text: spTooltip(e) });
-    });
+
+    _faDrawCouloirs(ctx, posToX, padding, logicalW, graphHeight, matchData, norm, advLabel);
 
     return norm;
 }
@@ -816,7 +1064,8 @@ function _faRenderInto(matchSelId, emptyId, contentId) {
     // Déroulé lit matchData brut (tout le match), jamais statsData (filtré période) : la timeline
     // montre déjà les 2 mi-temps sur un seul axe, pas de sens à n'en tracer qu'une moitié.
     if (mode === 'deroule') {
-        const norm = _faDrawTimeline(matchData, advLabel);
+        const tlMode = window._faTlMode || sessionStorage.getItem('fa_tl_mode') || 'ecart';
+        const norm = tlMode === 'score' ? _faDrawTimelineScore(matchData, advLabel) : _faDrawTimelineEcart(matchData, advLabel);
         _faInitTimelineTooltip();
         _faRenderSeriesEtPannes(matchData, norm, advLabel);
     }
