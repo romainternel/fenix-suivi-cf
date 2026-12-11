@@ -396,11 +396,11 @@
         }
 
         /* Bloc terrain+cartes (Analyse) : niveau 2 "hero", bloc le plus important de l'écran (STORY-16) */
-        /* STORY-41 : replié en accordéon par défaut — padding retiré du conteneur, repris par
-           .terrain-accordion-body une fois déplié (l'en-tête doit border-to-border sur toute la largeur) */
+        /* v351 — ex-accordéon (STORY-41) : visibilité désormais pilotée par le menu latéral de la vue
+           match (_analyseTab()) plutôt que par un clic ici — toujours visible en vue saison. */
         #match-block-section { border-radius: 14px; box-shadow: var(--shadow-lg); padding: 0; overflow: hidden; }
 
-        .terrain-accordion-header {
+        .terrain-block-header {
             display: flex;
             align-items: center;
             justify-content: space-between;
@@ -410,34 +410,8 @@
             font-family: 'Bebas Neue', sans-serif;
             font-size: 1rem;
             letter-spacing: 0.5px;
-            cursor: pointer;
-            user-select: none;
         }
-        .terrain-accordion-header:hover { background: #E2E8F0; }
-        .terrain-accordion-chevron {
-            display: inline-block;
-            font-family: 'Inter', sans-serif;
-            font-size: 0.72rem;
-            font-weight: 700;
-            transition: transform 0.2s ease;
-        }
-        .terrain-accordion-header span:last-child {
-            font-family: 'Inter', sans-serif;
-            font-size: 0.72rem;
-            font-weight: 700;
-            letter-spacing: normal;
-        }
-        .terrain-accordion-header.open .terrain-accordion-chevron { transform: rotate(180deg); }
-        .terrain-accordion-body {
-            padding: 0 1.5rem;
-            max-height: 0;
-            overflow: hidden;
-            transition: max-height 0.2s ease, padding 0.2s ease;
-        }
-        .terrain-accordion-body.open {
-            padding: 1.5rem;
-            max-height: 1400px; /* valeur fixe suffisante pour le contenu réel, cf. docs/visual */
-        }
+        .terrain-block-body { padding: 1.5rem; }
 
         .terrain-mode-toggle { display: flex; gap: 0.4rem; margin-bottom: 0.6rem; }
         .terrain-mode-btn {
@@ -726,8 +700,7 @@
         [data-theme="dark"] .sticky-sep { background: var(--dk-line); }
         [data-theme="dark"] #match-block-section,
         [data-theme="dark"] #analyse-tabs-section { background: var(--dk-panel); border-color: var(--dk-line); }
-        [data-theme="dark"] .terrain-accordion-header { background: var(--dk-panel2); color: var(--dk-mut); }
-        [data-theme="dark"] .terrain-accordion-header:hover { background: var(--dk-line); }
+        [data-theme="dark"] .terrain-block-header { background: var(--dk-panel2); color: var(--dk-mut); }
         [data-theme="dark"] .match-team-card { background: var(--dk-panel2); }
         [data-theme="dark"] .mtc-section { border-bottom-color: var(--dk-line); }
         [data-theme="dark"] .mtc-val, [data-theme="dark"] .mtc-but { color: var(--dk-accent); }
@@ -1155,6 +1128,7 @@
             font-size: 1.6rem;
             color: var(--fenix-blue);
             line-height: 1.1;
+            overflow-wrap: anywhere;
         }
 
         .mtc-sub { font-size: 0.7rem; color: #94A3B8; }
@@ -1164,6 +1138,7 @@
             font-size: 1.3rem;
             color: var(--fenix-blue);
             line-height: 1.2;
+            overflow-wrap: anywhere;
         }
 
         /* v350 — stats cliquables (carte terrain FENIX/Adversaire) : ouvrent le détail des lignes
@@ -3099,6 +3074,39 @@
         .an-tab-btn:hover { color: #1E293B; }
         .an-tab-btn.active { color: #0A2463; border-bottom-color: #31CBE8; }
         .an-tab-btn:focus-visible { outline: 2px solid #31CBE8; outline-offset: -2px; }
+
+        /* v351 — menu latéral vue match (remplace .an-tabs pour #analyse-content uniquement ;
+           la vue saison #analyse-empty garde .an-tabs/.an-tab-btn tel quel, hors scope). */
+        .an-side-layout { display: flex; gap: 1.25rem; align-items: flex-start; margin: 16px 0; }
+        .an-side-nav { display: flex; flex-direction: column; gap: 2px; flex: 0 0 210px; }
+        .an-side-btn {
+            background: none; border: none; border-left: 3px solid transparent; border-radius: 0 8px 8px 0;
+            padding: 0.65rem 0.9rem; font-size: 0.85rem; font-weight: 700; letter-spacing: 0.3px;
+            font-family: 'Inter', sans-serif; color: #64748B; cursor: pointer; text-align: left;
+            transition: color 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+        }
+        .an-side-btn:hover { color: #1E293B; background: rgba(10,36,99,0.05); }
+        .an-side-btn.active { color: #0A2463; border-left-color: #31CBE8; background: rgba(49,203,232,0.08); }
+        .an-side-btn:focus-visible { outline: 2px solid #31CBE8; outline-offset: -2px; }
+        .an-side-content { flex: 1; min-width: 0; }
+        .an-tactique-placeholder { color: #94A3B8; font-size: 0.85rem; text-align: center; padding: 2rem 0; }
+
+        @media (max-width: 768px) {
+            /* align-items reste flex-start en desktop (colonne nav alignée en haut du panneau) ;
+               en colonne (mobile), flex-start dimensionne chaque enfant à son contenu plutôt qu'à
+               la largeur du conteneur — .an-side-content grossissait alors à la largeur de son
+               contenu (ex. canvas timeline) et poussait toute la page en scroll horizontal. */
+            .an-side-layout { flex-direction: column; align-items: stretch; }
+            .an-side-nav { flex-direction: row; flex-wrap: wrap; flex-basis: auto; width: 100%; }
+            .an-side-content { width: 100%; }
+            .an-side-btn { border-left: none; border-bottom: 3px solid transparent; border-radius: 0; }
+            .an-side-btn.active { border-bottom-color: #31CBE8; }
+        }
+
+        [data-theme="dark"] .an-side-btn { color: var(--dk-mut); }
+        [data-theme="dark"] .an-side-btn:hover { color: var(--dk-text); background: rgba(255,255,255,0.06); }
+        [data-theme="dark"] .an-side-btn.active { color: var(--dk-accent); background: rgba(49,203,232,0.12); }
+        [data-theme="dark"] .an-tactique-placeholder { color: var(--dk-mut); }
 
         /* Boutons toggle radar */
         .enc-graph-toggle { display: flex; gap: 6px; margin-bottom: 10px; }

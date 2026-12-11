@@ -137,7 +137,7 @@
                 document.getElementById('essentiel-saison').style.display = 'block';
                 renderEncFamillesSection(DATA);
                 generateSeasonCorrelations();
-                _analyseTab(sessionStorage.getItem('an_active_tab') || 'tactique');
+                _analyseTab(sessionStorage.getItem('an_active_tab_saison') || 'tactique');
                 return;
             }
 
@@ -164,9 +164,6 @@
                 }
             }
 
-            // Charger l'analyse coach sauvegardée
-            document.getElementById('coach-analyse').value = coachAnalyses[matchFilter] || '';
-
             // Générer l'analyse
             generateResume3Points(matchFilter, matchData, hasPeriode);
             generateIndicateurs(matchFilter, matchData, hasPeriode);
@@ -181,42 +178,64 @@
             const _tlCanvas = document.getElementById('timeline-canvas');
             if (_tlCanvas && !_tlCanvas._tooltipInit) { initTimelineTooltip(); _tlCanvas._tooltipInit = true; }
             renderBasculContext(matchData, _bascules);
-            renderEncFamillesSection(matchData);
-            renderGardienEncSection(matchData);
-            _analyseTab(sessionStorage.getItem('an_active_tab') || 'overview');
+            // v351 — familles d'enclenchement/Gardien retirés de la vue match (demande Romain) :
+            // renderEncFamillesSection()/renderGardienEncSection() ne sont plus appelées ici.
+            // renderEncFamillesSection() reste utilisée par la vue saison (branche ci-dessus).
+            _analyseTab(sessionStorage.getItem('an_active_tab_match') || 'overview');
         }
 
         // STORY-40 — Onglets page Analyse regroupés 5→3 en vue match, 2 en vue saison (structure
-        // calquée sur pmTab(), js/player-mode.js). Les deux jeux d'onglets partagent la même clé
-        // sessionStorage (an_active_tab) et le nom logique "tactique" leur est commun (continuité
-        // visuelle en basculant match↔saison) — mais leurs panneaux DOM sont des éléments distincts
-        // (#an-tab-tactique vs #an-tab-saison-tactique) car #analyse-content et #analyse-empty
-        // existent tous les deux en permanence dans le DOM (un seul affiché à la fois), donc deux
-        // ids identiques y coexisteraient sinon.
-        const AN_TABS_MATCH  = ['overview', 'tactique', 'notes'];
+        // calquée sur pmTab(), js/player-mode.js).
+        // v351 — vue match : 3 items (menu latéral .an-side-nav/.an-side-btn, remplace les 3 onglets
+        // horizontaux "Vue d'ensemble/Tactique/Notes & Outils" de STORY-40). "terrain" n'a pas son
+        // propre panneau — il pilote #match-block-section, physiquement situé hors du menu car
+        // partagé avec la vue saison (toujours visible là-bas, cf. branche else ci-dessous). Clé
+        // sessionStorage séparée par vue (an_active_tab_match / an_active_tab_saison, avant v351 une
+        // seule clé an_active_tab partagée) : un "tactique" déjà en mémoire depuis l'ancien système
+        // d'onglets (contenu riche) resterait sinon valide dans le nouveau menu (même nom, désormais
+        // un simple placeholder) et ferait atterrir un utilisateur déjà ouvert sur cette page avant la
+        // mise à jour sur l'onglet vide plutôt que sur "Analyse & chiffres clés" par défaut.
+        const AN_TABS_MATCH  = ['overview', 'terrain', 'tactique'];
         const AN_TABS_SAISON = ['tactique', 'tendances'];
         function _analyseTab(tab) {
             const isMatch = !!document.getElementById('filter-match-global').value;
             const tabs = isMatch ? AN_TABS_MATCH : AN_TABS_SAISON;
             if (!tabs.includes(tab)) tab = tabs[0];
-            sessionStorage.setItem('an_active_tab', tab);
-            const scope = document.getElementById(isMatch ? 'analyse-content' : 'analyse-empty');
-            scope.querySelectorAll('.an-tab-btn').forEach(b => {
-                const active = b.dataset.tab === tab;
-                b.classList.toggle('active', active);
-                b.setAttribute('aria-selected', active ? 'true' : 'false');
-            });
-            const idPrefix = isMatch ? 'an-tab-' : 'an-tab-saison-';
-            tabs.forEach(t => {
-                const el = document.getElementById(idPrefix + t);
-                if (el) el.style.display = (t === tab) ? 'block' : 'none';
-            });
+            sessionStorage.setItem(isMatch ? 'an_active_tab_match' : 'an_active_tab_saison', tab);
+            const terrainEl = document.getElementById('match-block-section');
+
+            if (isMatch) {
+                document.querySelectorAll('.an-side-nav .an-side-btn').forEach(b => {
+                    const active = b.dataset.tab === tab;
+                    b.classList.toggle('active', active);
+                    b.setAttribute('aria-selected', active ? 'true' : 'false');
+                });
+                ['overview', 'tactique'].forEach(t => {
+                    const el = document.getElementById('an-tab-' + t);
+                    if (el) el.style.display = (t === tab) ? 'block' : 'none';
+                });
+                if (terrainEl) terrainEl.style.display = (tab === 'terrain') ? '' : 'none';
+            } else {
+                document.getElementById('analyse-empty').querySelectorAll('.an-tab-btn').forEach(b => {
+                    const active = b.dataset.tab === tab;
+                    b.classList.toggle('active', active);
+                    b.setAttribute('aria-selected', active ? 'true' : 'false');
+                });
+                tabs.forEach(t => {
+                    const el = document.getElementById('an-tab-saison-' + t);
+                    if (el) el.style.display = (t === tab) ? 'block' : 'none';
+                });
+                if (terrainEl) terrainEl.style.display = ''; // toujours visible en vue saison
+            }
+
             // Canvas dimensionnés via clientWidth du conteneur : redessiner à l'ouverture de
             // l'onglet évite un canvas figé sur la taille du dernier onglet actif au moment du rendu.
             if (isMatch && tab === 'overview' && window._currentMatchName && window._currentMatchData) {
                 drawTimeline(window._currentMatchName, window._currentMatchData);
                 renderSeriesEtPannes(window._currentMatchData);
-            } else if (tab === 'tactique') {
+            } else if (isMatch && tab === 'terrain') {
+                requestAnimationFrame(() => drawTerrain(_lastTerrainData));
+            } else if (!isMatch && tab === 'tactique') {
                 requestAnimationFrame(() => _drawEncChart());
             }
         }
@@ -1258,25 +1277,9 @@
             document.getElementById('moments-cles').innerHTML = html;
         }
 
-        async function saveCoachAnalyse() {
-            const matchFilter = document.getElementById('filter-match-global').value;
-            if (!matchFilter) return;
-
-            const btn = document.querySelector('.save-coach-btn');
-            const analyse = document.getElementById('coach-analyse').value;
-            if (btn) btn.disabled = true;
-            try {
-                await upsertRows('coach_analyses', [{ match_key: matchFilter, contenu: analyse }]);
-                coachAnalyses[matchFilter] = analyse;
-                const msg = document.getElementById('coach-saved-msg');
-                msg.style.display = 'block';
-                setTimeout(() => msg.style.display = 'none', 2000);
-            } catch (e) {
-                alert('Erreur lors de l\'enregistrement de la note — réessaie (' + (e.message || 'échec réseau') + ')');
-            } finally {
-                if (btn) btn.disabled = false;
-            }
-        }
+        // v351 — saveCoachAnalyse() retirée avec l'onglet "Notes & Outils" (demande Romain) : la
+        // note libre du coach n'est plus éditable dans l'app. coachAnalyses/coach_analyses (Supabase)
+        // restent chargées au boot (js/supabase-client.js) mais ne sont plus lues ni réécrites ici.
 
         function _escapeHtml(str) {
             return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
